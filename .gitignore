@@ -1,0 +1,33 @@
+# Your copy of the game (Syndicate Plus (c) 1994 Bullfrog / Electronic Arts),
+# and the data folder the host copies it to. Never committed.
+game/
+data/
+*.exe
+*.EXE
+*.COM
+*.DAT
+*.dat
+*.TAB
+*.ANI
+*.DLL
+*.dll
+*.XMI
+*.LBM
+*.CAT
+*.PDF
+*.INF
+
+# Lifted output and analysis: derived from the game binary, never distributed
+src/recomp/gen/
+analysis/
+work/
+
+# Builds
+build/
+build-*/
+__pycache__/
+
+# Run output
+*.mp4
+*.bmp
+*.log
