@@ -22,7 +22,7 @@ by `.gitignore`.
 | Path | From | License |
 |---|---|---|
 | `run_lift.py`, `build.cmd`, `src/runtime/main.c`, `tools/disas.py` | our [X-COM recomp](https://github.com/sp00nznet/xcom-recomp), from Gabriel Knight's | MIT (ours) |
-| the DOS/4GW host and the LE lifter (not vendored; built from a checkout beside this one) | [pcrecomp](https://github.com/sp00nznet/pcrecomp), `syndicate` branch | MIT (ours) |
+| the DOS/4GW host and the LE lifter (not vendored; built from a checkout beside this one) | [pcrecomp](https://github.com/sp00nznet/pcrecomp) | MIT (ours) |
 
 There is no third-party code in this repository. The game is lifted from
 Bullfrog's own programs, not reimplemented: nothing here is taken from

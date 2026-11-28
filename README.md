@@ -8,8 +8,8 @@ Watcom C/C++ programs run under DOS/4GW: `INTRO.EXE` (the opening film) and
 for American Revolt. Each is lifted to C and built into a host of its own. No
 emulator, no DOSBox.
 
-Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp) toolchain, on
-its `syndicate` branch: its LE front end lifts the programs, and its DOS/4GW
+Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp) toolchain
+(main, from pcrecomp#206): its LE front end lifts the programs, and its DOS/4GW
 host (`runtime/dos32`) answers DOS, DPMI, the BIOS, the VGA, the timer, the
 keyboard and the mouse. The lift driver and the host window come from the
 [X-COM recomp](https://github.com/sp00nznet/xcom-recomp). This is not
@@ -29,8 +29,7 @@ is built on your machine from your copy.
 
 1. Install Python 3.10+ with `capstone` and `Pillow`, Visual Studio 2022 with
    clang-cl, CMake and Ninja.
-2. Clone [pcrecomp](https://github.com/sp00nznet/pcrecomp) beside this folder
-   and check out its `syndicate` branch.
+2. Clone [pcrecomp](https://github.com/sp00nznet/pcrecomp) beside this folder.
 3. Copy the game into `game\` (so `game\SYNDICAT\MAIN.EXE` exists).
 4. Lift and build:
 

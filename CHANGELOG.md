@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Builds against pcrecomp main: the `syndicate` branch landed as pcrecomp#203
+  to #206 (DOS functions that load ds, the pinned clock, the exec hook and
+  mode 12h).
+
 ## v0.1.0 (2026-11-23)
 
 - Syndicate, American Revolt and the intro lift with 0 errors.
