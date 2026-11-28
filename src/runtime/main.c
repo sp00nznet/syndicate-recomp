@@ -4,7 +4,9 @@
  *
  * The program's lifted code runs on pcrecomp's DOS/4GW host (runtime/dos32),
  * which answers DOS, DPMI, the BIOS, the VGA, the timer, the keyboard and the
- * mouse. This file is the window around it: the frame dos32 composes, the
+ * mouse. This file is the window around it (pcrecomp's presenter,
+ * runtime/present: F12 scaling, F11 fullscreen, F9 color, F10 settings, the
+ * pad, syndicate.ini for all three programs), the frame dos32 composes, the
  * keyboard and mouse into it, and the switches test runs use.
  *
  * main is the American Revolt data disk's MAIN.EXE (DATADISK\), syndicate
@@ -16,6 +18,7 @@
  *
  *   main [--game DIR] [--data DIR] [--args A] [--headless] [--seconds S]
  *        [--shot S FILE]... [--keys "S:key,..."] [--mailbox FILE] [--log]
+ *        [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--gdi] [--no-pad]
  *
  * --keys presses a key at S seconds of guest time: enter space esc up down
  * left right ctrl alt shift tab y n f1..f10, 1..9, a..z; key+S holds it S seconds.
@@ -29,6 +32,7 @@
 #include <string.h>
 
 #include "dos32.h"
+#include "present/present.h"
 
 extern const uint32_t recomp_image_base, recomp_image_size, recomp_image_stack, recomp_entry_va;
 extern const uint8_t recomp_image[];
@@ -217,46 +221,33 @@ static int parse_due(const char* s, due_t* d, int n, int max) {
     return n;
 }
 
-/* ---- the window ------------------------------------------------------------- */
+/* ---- the window: pcrecomp's presenter --------------------------------------- */
 
-static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    switch (m) {
-    case WM_TIMER: InvalidateRect(h, NULL, FALSE); return 0;
-    case WM_PAINT: {
-        static uint32_t buf[1280 * 1024];
-        PAINTSTRUCT ps;
-        HDC dc = BeginPaint(h, &ps);
-        int fw, fh;
-        RECT r;
-        GetClientRect(h, &r);
-        if (dos32_frame(buf, 1280, 1024, &fw, &fh)) {
-            BITMAPINFO bi = { { sizeof(BITMAPINFOHEADER), fw, -fh, 1, 32, BI_RGB } };
-            StretchDIBits(dc, 0, 0, r.right, r.bottom, 0, 0, fw, fh, buf, &bi, DIB_RGB_COLORS, SRCCOPY);
-        } else {
-            FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
-        }
-        EndPaint(h, &ps);
-        return 0;
-    }
-    case WM_KEYDOWN: case WM_SYSKEYDOWN: case WM_KEYUP: case WM_SYSKEYUP:
-        if ((m == WM_KEYDOWN || m == WM_SYSKEYDOWN) && (l & 0x40000000)) return 0;
-        dos32_key((int)((l >> 16) & 0xFF) | ((l & 0x01000000) ? 0xE000 : 0), m == WM_KEYDOWN || m == WM_SYSKEYDOWN);
-        return 0;
-    case WM_SYSCHAR: return 0;
-    case WM_MOUSEMOVE: case WM_LBUTTONDOWN: case WM_LBUTTONUP: case WM_RBUTTONDOWN: case WM_RBUTTONUP: {
-        RECT r;
-        GetClientRect(h, &r);
-        int fw, fh;
-        static uint32_t tmp[1280 * 1024];
-        if (!dos32_frame(tmp, 1280, 1024, &fw, &fh) || !r.right || !r.bottom) return 0;
-        synd_mouse((short)LOWORD(l) * fw / r.right, (short)HIWORD(l) * fh / r.bottom,
-                    ((w & MK_LBUTTON) ? 1 : 0) | ((w & MK_RBUTTON) ? 2 : 0));
-        return 0;
-    }
-    case WM_CLOSE: dos32_quit = 1; return 0;
-    }
-    return DefWindowProcA(h, m, w, l);
+static uint32_t* shown;          /* dos32's screen through the palette, on the heap */
+static int shown_w = 320, shown_h = 200;
+
+static int synd_frame(present_frame* f) {
+    int w, h;
+    if (!shown && !(shown = calloc(1280 * 1024, 4))) return 0;
+    if (dos32_frame(shown, 1280, 1024, &w, &h)) { shown_w = w; shown_h = h; }
+    memset(f, 0, sizeof *f);
+    f->px = shown; f->w = shown_w; f->h = shown_h; f->bpp = 32;
+    f->aspect_w = 4; f->aspect_h = 3;   /* 320x200 (tall pixels) and the missions' 640x480, at 4:3 */
+    return 1;
 }
+
+/* The pad (pcrecomp's mapper, controller.ini beside the exe): the game is played
+ * with the mouse, so the left stick is the pointer and A and B its buttons. */
+#define PAD_KEYS "; Syndicate's Xbox controller (pcrecomp's mapper)\r\npointer = left_stick\r\na = MOUSE1\r\nb = MOUSE2\r\n"
+
+present_hooks present_title = {
+    .name = "Syndicate",
+    .ini = "syndicate.ini",
+    .section = "display",
+    .frame = synd_frame,
+    .key = dos32_key,
+    .mouse = synd_mouse,
+};
 
 static const char* prog_args = NULL;
 
@@ -292,7 +283,9 @@ static int on_exec(const char* path, const char* tail) {
     PROCESS_INFORMATION pi;
     printf("[synd] exec %s -> %s\n", tail, cmd);
     if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) return -1;
+    if (present_window()) ShowWindowAsync((HWND)present_window(), SW_HIDE);   /* the intro's window instead */
     WaitForSingleObject(pi.hProcess, INFINITE);
+    if (present_window()) ShowWindowAsync((HWND)present_window(), SW_SHOW);
     DWORD rc = 0;
     GetExitCodeProcess(pi.hProcess, &rc);
     CloseHandle(pi.hThread);
@@ -305,6 +298,7 @@ static DWORD WINAPI game_thread(LPVOID p) {
     cfg.args = prog_args ? prog_args : !strcmp(SYND_PROG, "intro") ? "" : "/s";
     exit_code = dos32_run(&cfg);
     printf("[synd] %s exited (%ld)\n", SYND_PROG, exit_code);
+    if (!headless) present_close();
     return 0;
 }
 
@@ -330,11 +324,14 @@ int main(int argc, char** argv) {
     const char* game = "game";
     const char* data = "data";
     setvbuf(stdout, NULL, _IONBF, 0);
+    setvbuf(stderr, NULL, _IONBF, 0);   /* the presenter's lines, in order, in a redirected log */
+    present_load_settings();             /* syndicate.ini; the options below override it */
     g_argc = argc;
     g_argv = argv;
     dos32_on_exec = on_exec;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--headless")) headless = 1;
+        else if (present_arg(argc, argv, &i)) {}   /* --scale, --fullscreen, --gdi... */
         else if (!strcmp(argv[i], "--nointro")) no_intro = 1;
         else if (!strcmp(argv[i], "--log")) cfg.log = 1;
         else if (!strcmp(argv[i], "--game") && i + 1 < argc) game = argv[++i];
@@ -348,7 +345,8 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--mailbox") && i + 1 < argc) GetFullPathNameA(argv[++i], MAX_PATH, mailbox, NULL);
         else {
             printf("usage: %s [--game DIR] [--data DIR] [--args A] [--headless] [--seconds S] [--shot S FILE]\n"
-                   "       [--keys \"S:key,...\"] [--tkeys \"S:key,...\"] [--tshot S FILE] [--log]\n", SYND_PROG);
+                   "       [--keys \"S:key,...\"] [--mailbox FILE] [--nointro] [--log]\n"
+                   "       [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--gdi] [--no-pad]\n", SYND_PROG);
             return 1;
         }
     }
@@ -380,22 +378,9 @@ int main(int argc, char** argv) {
 
     HANDLE t = CreateThread(NULL, 256u << 20, game_thread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (headless) { WaitForSingleObject(t, INFINITE); return (int)exit_code; }
-    WNDCLASSA wc = { 0 };
-    wc.lpfnWndProc = wndproc;
-    wc.hInstance = GetModuleHandleA(NULL);
-    wc.hCursor = LoadCursor(NULL, IDC_ARROW);
-    wc.lpszClassName = "SyndRecomp";
-    RegisterClassA(&wc);
-    RECT r = { 0, 0, 960, 600 };
-    AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-    HWND h = CreateWindowA(wc.lpszClassName, "Syndicate",
-                           WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT,
-                           r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
-    SetTimer(h, 1, 14, NULL);
-    MSG msg;
-    while (WaitForSingleObject(t, 0) == WAIT_TIMEOUT) {
-        while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE)) { TranslateMessage(&msg); DispatchMessageA(&msg); }
-        MsgWaitForMultipleObjects(1, &t, FALSE, 20, QS_ALLINPUT);
-    }
+    present_pad_keys(PAD_KEYS);
+    present_run();                       /* until the window closes, or the game ends */
+    dos32_quit = 1;
+    WaitForSingleObject(t, 5000);
     return (int)exit_code;
 }

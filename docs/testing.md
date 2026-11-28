@@ -16,6 +16,7 @@ build\syndicate.exe --nointro --headless --seconds 25 --shot 22 title.bmp
 | `--nointro` | answer `MAIN.EXE`'s `intro` without running it |
 | `--headless`, `--seconds S`, `--shot S FILE`, `--keys "S:what,..."` | as in the X-COM recomp |
 | `--mailbox FILE` | read commands from FILE as they arrive |
+| `--scale MODE`, `--look natural\|vivid`, `--fullscreen`, `--windowed`, `--gdi`, `--no-pad` | the window (pcrecomp's presenter): the scaling, the color, fullscreen or not, GDI instead of Direct3D, the pad off |
 | `--log` | log the DOS host's calls |
 
 `SYND_FPS` sets the frame pace (default 24, 0 flat out); `DOS32_EPOCH` pins

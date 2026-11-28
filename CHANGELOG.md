@@ -5,6 +5,12 @@
 - Builds against pcrecomp main: the `syndicate` branch landed as pcrecomp#203
   to #206 (DOS functions that load ds, the pinned clock, the exec hook and
   mode 12h).
+- The window is pcrecomp's shared presenter (`runtime/present`, pcrecomp#213) in place of a
+  plain GDI one, in all three programs: Direct3D 11 with five scalings (F12), vivid color (F9),
+  borderless fullscreen (F11, Alt+Enter), the F10 settings menu and `syndicate.ini`, the picture
+  at 4:3, and an Xbox pad whose left stick is the mouse (`controller.ini`, pcrecomp#219). The
+  game's window is hidden while the intro's plays. `--scale`, `--look`, `--fullscreen`,
+  `--windowed`, `--gdi` and `--no-pad`.
 
 ## v0.1.0 (2026-11-23)
 

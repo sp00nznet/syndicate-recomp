@@ -18,6 +18,24 @@ reimplements the game: this runs Bullfrog's own code, recompiled.
 
 ![The first mission: Western Europe](docs/screenshots/mission.png)
 
+## What the remaster adds
+
+- **Its own window**: pcrecomp's shared presenter, Direct3D 11 (GDI if that is missing),
+  resizable, or borderless fullscreen with F11 or Alt+Enter; sharp at any size and on high-DPI
+  screens, and it opens where you left it.
+- **Scaling** (F12): sharp-bilinear by default, smooth, CRT, nearest, or whole multiples only;
+  **vivid color** with F9.
+- **A settings menu** (F10, or right-click beside the picture): scaling, color, fullscreen and
+  the pad, kept in `syndicate.ini` for all three programs.
+- **An Xbox pad**: the left stick is the mouse, A and B its buttons; `controller.ini` beside
+  the exe maps the rest.
+- **A headless mode** for tests: `--headless` with scripted keys, clicks and screen grabs.
+
+The game is shown at 4:3, as its monitors did: the menus' 320x200 with tall pixels and the
+missions' 640x480. The intro opens its window where the game's was, and the game's is hidden
+while it plays. The window is pcrecomp's `runtime/present`, shared with the other recompiled DOS
+games.
+
 ## Getting Started
 
 You need **your own copy** of *Syndicate Plus* (DOS, the CD with `SYNDICAT\`
