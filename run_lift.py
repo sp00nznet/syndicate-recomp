@@ -35,6 +35,7 @@ from generate import (LinearInstruction,                     # noqa: E402
 from le_parse import LEImage, code_pointers, to_pe          # noqa: E402
 from lift32 import Lifter                                   # noqa: E402
 from recover import recover_functions                       # noqa: E402
+import ail32                                                # noqa: E402
 
 # Where the LE objects go in guest memory: above conventional memory and the
 # VGA window, as in Theme Park.
@@ -65,6 +66,15 @@ PACED = {
 FORCED = {
     'syndicate': (0x0041C390,),
 }
+
+
+# The sound drivers: Miles' AIL/32 drivers, DATA\GAMEFM.DLL (the AdLib's FM
+# music) and DATA\GAMEDG.DLL (the Sound Blaster's digital sound), which each
+# program loads at run time with the API's DLL_load. Each is lifted at a base
+# of its own (pcrecomp tools/le/ail32.py lays it out as DLL_load does), and
+# the host has DLL_load put it there (synd_dll_load in src/runtime/main.c).
+DRIVERS = (('GAMEFM.DLL', 0x08000000), ('GAMEDG.DLL', 0x08100000))
+DLL_LOAD = {'main': 0x0040A120, 'syndicate': 0x0040A400, 'intro': 0x00401360}
 
 
 def head_disassemble_function(md, code, cs, start, end, heads):
@@ -106,7 +116,7 @@ def bound_le(data):
     sys.exit('run_lift: no LE program in %d bytes' % len(data))
 
 
-def write_image(path, img, base, entry, stack, mods=()):
+def write_image(path, img, base, entry, stack, drivers=()):
     with open(path, 'w', newline='\n') as f:
         f.write('/* Syndicate recomp - AUTO-GENERATED from the game: never distribute */\n'
                 '#include <stdint.h>\n'
@@ -116,16 +126,22 @@ def write_image(path, img, base, entry, stack, mods=()):
                 'const uint8_t recomp_image[] = {\n' % (base, len(img), stack))
         for i in range(0, len(img), 32):
             f.write(','.join(str(b) for b in img[i:i + 32]) + ',\n')
-        f.write('};\n#include "dos32.h"\n')
-        for name, vb, d in mods:
-            f.write('static const uint8_t drv_%08X[] = { /* %s */\n' % (vb, name))
-            for i in range(0, len(d), 32):
-                f.write(','.join(str(b) for b in d[i:i + 32]) + ',\n')
-            f.write('};\n')
-        f.write('const dos32_module recomp_modules[] = {\n')
-        for name, vb, d in mods:
-            f.write('    { 0x%08Xu, %du, drv_%08X },\n' % (vb, len(d), vb))
-        f.write('    { 0, 0, 0 } };\nconst int recomp_module_count = %d;\n' % len(mods))
+        f.write('};\n#include "dos32.h"\n'
+                'const dos32_module recomp_modules[] = { { 0, 0, 0 } };\nconst int recomp_module_count = 0;\n')
+        # The sound drivers: each file's bytes (what DLL_load is handed) and
+        # its image at the base it was lifted at (what DLL_load makes of it).
+        for name, vb, d, im in drivers:
+            for tag, b in (('file', d), ('img', im)):
+                f.write('static const uint8_t drv_%s_%08X[] = { /* %s */\n' % (tag, vb, name))
+                for i in range(0, len(b), 32):
+                    f.write(','.join(str(x) for x in b[i:i + 32]) + ',\n')
+                f.write('};\n')
+        for tag, arr in (('file', 'files'), ('img', 'images')):
+            f.write('const dos32_module synd_driver_%s[] = {\n' % arr)
+            for name, vb, d, im in drivers:
+                f.write('    { 0x%08Xu, %du, drv_%s_%08X },\n' % (vb, len(d if tag == 'file' else im), tag, vb))
+            f.write('    { 0, 0, 0 } };\n')
+        f.write('const int synd_driver_count = %d;\n' % len(drivers))
 
 
 def main():
@@ -224,6 +240,10 @@ def main():
                 insns, leaders = linear_disassemble_function(md, code, cs, addr, end)
             body = (lift_function_linear(lifter, name, insns, leaders, addr) if insns
                     else 'void %s(void) { }\n' % name)
+            if addr == DLL_LOAD[args.prog]:
+                body = body.replace('void %s(void)' % name, 'void %s_lifted(void)' % name, 1)
+                body += ('\nvoid synd_dll_load(void (*lifted)(void));\nvoid %s(void) { synd_dll_load(%s_lifted); }\n'
+                         % (name, name))
             if addr in PACED.get(args.prog, ()):
                 body = body.replace('void %s(void)' % name, 'void %s_lifted(void)' % name, 1)
                 body += ('\nvoid synd_pace(void);\nvoid %s(void) { synd_pace(); %s_lifted(); }\n'
@@ -237,7 +257,23 @@ def main():
             write_chunk(args.out, idx, chunk)
             idx += 1
             chunk = []
-    mods = ()
+    drivers = []
+    for fn, base in DRIVERS:
+        d = open(os.path.join(os.path.dirname(args.exe), 'DATA', fn), 'rb').read()
+        dimg, ents = ail32.driver(d, base)
+        dfns = recover_functions(dimg, base, base + len(dimg), [], forced=ents)
+        dl = Lifter(lifted={a for a, _ in dfns}, dos=True)
+        for addr, end in dfns:
+            name = 'sub_%08X' % addr
+            try:
+                insns, leaders = linear_disassemble_function(md, dimg, base, addr, end)
+                chunk.append((lift_function_linear(dl, name, insns, leaders, addr), addr, name))
+            except Exception as e:                          # noqa: BLE001 -- counted
+                chunk.append(('/* ERROR %s: %s */\nvoid %s(void) {}\n' % (name, e, name), addr, name))
+                errors += 1
+            entries.append((addr, name))
+        print('[*] %s: %d functions at 0x%08X' % (fn, len(dfns), base))
+        drivers.append((fn, base, d, dimg))
     if chunk:
         write_chunk(args.out, idx, chunk)
         idx += 1
@@ -254,7 +290,7 @@ def main():
             f.write('    { 0x%08Xu, %s },\n' % (a, n))
         f.write('};\nconst uint32_t recomp_dispatch_count = %d;\n' % len(entries))
         f.write('const uint32_t recomp_entry_va = 0x%08Xu;\n' % entry)
-    write_image(os.path.join(args.out, 'image_data.c'), img, lo, entry, stack, mods)
+    write_image(os.path.join(args.out, 'image_data.c'), img, lo, entry, stack, drivers)
 
     lines = sum(sum(1 for _ in open(os.path.join(args.out, fn), encoding='utf-8', errors='replace'))
                 for fn in os.listdir(args.out) if fn.startswith('recomp_'))

@@ -1,7 +1,7 @@
 # Testing: headless runs, the mailbox, screenshots
 
-Runs are headless (no window) and muted (`/s`); screenshots are the game's own
-framebuffer.
+Runs are headless (no window) and silent (the game gets `/s`, with no card on the bus) unless
+`--wav FILE` asks for the sound; screenshots are the game's own framebuffer.
 
 ```
 build\intro.exe --headless --seconds 30 --shot 8 street.bmp
@@ -12,11 +12,13 @@ build\syndicate.exe --nointro --headless --seconds 25 --shot 22 title.bmp
 |---|---|
 | `--game DIR` | your copy of the game (default `game`) |
 | `--data DIR` | the folder the game runs in, seen as `C:\` (default `data`) |
-| `--args A` | the command tail (default `/s`) |
+| `--args A` | the command tail (default none, or `/s` with no card) |
 | `--nointro` | answer `MAIN.EXE`'s `intro` without running it |
 | `--headless`, `--seconds S`, `--shot S FILE`, `--keys "S:what,..."` | as in the X-COM recomp |
 | `--mailbox FILE` | read commands from FILE as they arrive |
 | `--scale MODE`, `--look natural\|vivid`, `--fullscreen`, `--windowed`, `--gdi`, `--no-pad` | the window (pcrecomp's presenter): the scaling, the color, fullscreen or not, GDI instead of Direct3D, the pad off |
+| `--mute`, `--wav FILE` | no sound device (`PCRECOMP_MUTE=1` too); the mix into a WAV, with the card on the bus |
+| `--nosound` | no Sound Blaster on the bus, and `/s` to the game |
 | `--log` | log the DOS host's calls |
 
 `SYND_FPS` sets the frame pace (default 24, 0 flat out); `DOS32_EPOCH` pins

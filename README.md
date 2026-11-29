@@ -29,6 +29,9 @@ reimplements the game: this runs Bullfrog's own code, recompiled.
   the pad, kept in `syndicate.ini` for all three programs.
 - **An Xbox pad**: the left stick is the mouse, A and B its buttons; `controller.ini` beside
   the exe maps the rest.
+- **Sound**: the game's own Miles AIL/32 drivers (`GAMEFM.DLL`, the FM music; `GAMEDG.DLL`, the
+  effects), lifted with it, play on pcrecomp's emulated Sound Blaster, its FM chip on ymfm's
+  OPL3. `--mute` keeps the sound device closed, and so does the settings menu's Mute.
 - **A headless mode** for tests: `--headless` with scripted keys, clicks and screen grabs.
 
 The game is shown at 4:3, as its monitors did: the menus' 320x200 with tall pixels and the
@@ -83,7 +86,7 @@ agents walking and firing.** All three programs lift with 0 errors.
 | American Revolt's first mission | runs, but ends in "Mission failed" after ~15 s; not yet understood |
 | Finishing a mission, the debriefing, the next territory | untested |
 | Keyboard shortcuts (F1..F6 on the menus) | not working yet; the mouse does it all |
-| Sound and music | off (`/s`): the game's HMI driver (`DATA\GAMEFM.DLL`) is not lifted yet |
+| Sound and music | ✅ Miles' AIL/32 drivers (`DATA\GAMEFM.DLL`, `DATA\GAMEDG.DLL`) lifted with the game, on pcrecomp's emulated Sound Blaster: the intro's music and sounds, the menus' sounds, a mission's music and gunfire ([docs/sound.md](docs/sound.md)) |
 | Linux, macOS | not yet |
 
 [docs/bringup.md](docs/bringup.md) is the log of each wall and its fix,
@@ -107,6 +110,7 @@ framebuffer:
 
 - [docs/bringup.md](docs/bringup.md): the programs, and every wall so far and its fix
 - [docs/testing.md](docs/testing.md): headless runs, the mailbox, screenshots
+- [docs/sound.md](docs/sound.md): the AIL/32 drivers, how they are lifted and loaded, the checks
 - [ROADMAP.md](ROADMAP.md), [CHANGELOG.md](CHANGELOG.md)
 
 ## Contributors

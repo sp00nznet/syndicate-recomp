@@ -16,8 +16,18 @@
  * The game runs in a data folder (default `data`), a copy of `game` made on
  * the first run, so saves never touch your copy of the game.
  *
+ * Its sound is Miles' AIL/32: the game's own copy of the API loads two
+ * drivers, DATA\GAMEFM.DLL (the music, on an AdLib's FM chip) and
+ * DATA\GAMEDG.DLL (the effects, on a Sound Blaster's DSP), lifted with it
+ * (run_lift.py DRIVERS). pcrecomp's sb.c is the card, at the drivers' 220h,
+ * IRQ 7, DMA 1, its FM chip on ymfm's OPL3. --mute (or PCRECOMP_MUTE=1) opens
+ * no sound device, and --wav FILE then writes the mix. --nosound takes the
+ * card off the bus and passes the game its own /s; so does a headless run
+ * unless --wav asks for the sound.
+ *
  *   main [--game DIR] [--data DIR] [--args A] [--headless] [--seconds S]
  *        [--shot S FILE]... [--keys "S:key,..."] [--mailbox FILE] [--log]
+ *        [--mute] [--wav FILE] [--nosound]
  *        [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--gdi] [--no-pad]
  *
  * --keys presses a key at S seconds of guest time: enter space esc up down
@@ -32,6 +42,8 @@
 #include <string.h>
 
 #include "dos32.h"
+#include "audio.h"
+#include "sb.h"
 #include "present/present.h"
 
 extern const uint32_t recomp_image_base, recomp_image_size, recomp_image_stack, recomp_entry_va;
@@ -40,7 +52,8 @@ extern const dos32_module recomp_modules[];
 extern const int recomp_module_count;
 
 static dos32_config cfg;
-static int headless;
+static int headless, mute, nosound;
+static const char* wav;
 static double seconds;
 static volatile LONG exit_code;
 
@@ -221,6 +234,34 @@ static int parse_due(const char* s, due_t* d, int n, int max) {
     return n;
 }
 
+/* ---- the sound drivers ----------------------------------------------------- */
+
+/* The game's DLL_load(source, flags, dest) (run_lift.py DLL_LOAD): handed one
+ * of the drivers lifted with the game (its file's bytes in memory, flags
+ * DLLSRC_MEM), it lays the driver out at the base the lifted copy has instead
+ * of in a block of its own (DLLMEM_ALLOC off, dest = that base), so the
+ * game's calls into it reach the lifted code. Any other DLL loads as before. */
+extern const dos32_module synd_driver_files[], synd_driver_images[];
+extern const int synd_driver_count;
+extern uint32_t g_esp, g_eax;
+void synd_dll_load(void (*lifted)(void)) {
+    uint32_t* arg = (uint32_t*)dos32_mem(g_esp + 4);   /* cdecl: source, flags, dest */
+    for (int i = 0; i < synd_driver_count && (arg[1] & 1); i++) {
+        const dos32_module* f = &synd_driver_files[i];
+        if (memcmp(dos32_mem(arg[0]), f->bytes, f->size)) continue;
+        arg[1] &= ~4u;
+        arg[2] = f->vbase;
+        lifted();
+        const dos32_module* im = &synd_driver_images[i];
+        int same = g_eax == im->vbase && !memcmp(dos32_mem(im->vbase), im->bytes, im->size);
+        printf("[synd] sound driver %d laid out at %08X%s\n", i, im->vbase, same ? "" : ": NOT as lifted");
+        return;
+    }
+    lifted();
+}
+
+static void synd_mute(int on) { audio_master(on ? 0 : 127); }
+
 /* ---- the window: pcrecomp's presenter --------------------------------------- */
 
 static uint32_t* shown;          /* dos32's screen through the palette, on the heap */
@@ -247,6 +288,7 @@ present_hooks present_title = {
     .frame = synd_frame,
     .key = dos32_key,
     .mouse = synd_mouse,
+    .mute = synd_mute,
 };
 
 static const char* prog_args = NULL;
@@ -276,7 +318,7 @@ static int on_exec(const char* path, const char* tail) {
         const char* a = g_argv[i];
         if ((!strcmp(a, "--game") || !strcmp(a, "--data")) && i + 1 < g_argc)
             n += snprintf(cmd + n, sizeof cmd - n, " %s \"%s\"", a, g_argv[++i]);
-        else if (!strcmp(a, "--headless") || !strcmp(a, "--log"))
+        else if (!strcmp(a, "--headless") || !strcmp(a, "--log") || !strcmp(a, "--mute") || !strcmp(a, "--nosound"))
             n += snprintf(cmd + n, sizeof cmd - n, " %s", a);
     }
     STARTUPINFOA si = { sizeof si };
@@ -295,7 +337,9 @@ static int on_exec(const char* path, const char* tail) {
 
 static DWORD WINAPI game_thread(LPVOID p) {
     (void)p;
-    cfg.args = prog_args ? prog_args : !strcmp(SYND_PROG, "intro") ? "" : "/s";
+    /* /s, the game's own "no sound", where there is no card */
+    int card = !nosound && (!headless || wav);
+    cfg.args = prog_args ? prog_args : card ? "" : "/s";
     exit_code = dos32_run(&cfg);
     printf("[synd] %s exited (%ld)\n", SYND_PROG, exit_code);
     if (!headless) present_close();
@@ -334,6 +378,9 @@ int main(int argc, char** argv) {
         else if (present_arg(argc, argv, &i)) {}   /* --scale, --fullscreen, --gdi... */
         else if (!strcmp(argv[i], "--nointro")) no_intro = 1;
         else if (!strcmp(argv[i], "--log")) cfg.log = 1;
+        else if (!strcmp(argv[i], "--mute")) mute = 1;
+        else if (!strcmp(argv[i], "--nosound")) nosound = 1;
+        else if (!strcmp(argv[i], "--wav") && i + 1 < argc) wav = argv[++i];
         else if (!strcmp(argv[i], "--game") && i + 1 < argc) game = argv[++i];
         else if (!strcmp(argv[i], "--data") && i + 1 < argc) data = argv[++i];
         else if (!strcmp(argv[i], "--args") && i + 1 < argc) prog_args = argv[++i];
@@ -345,7 +392,7 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--mailbox") && i + 1 < argc) GetFullPathNameA(argv[++i], MAX_PATH, mailbox, NULL);
         else {
             printf("usage: %s [--game DIR] [--data DIR] [--args A] [--headless] [--seconds S] [--shot S FILE]\n"
-                   "       [--keys \"S:key,...\"] [--mailbox FILE] [--nointro] [--log]\n"
+                   "       [--keys \"S:key,...\"] [--mailbox FILE] [--nointro] [--log] [--mute] [--wav FILE] [--nosound]\n"
                    "       [--scale MODE] [--look natural|vivid] [--fullscreen] [--windowed] [--gdi] [--no-pad]\n", SYND_PROG);
             return 1;
         }
@@ -375,6 +422,11 @@ int main(int argc, char** argv) {
     dos32_on_retrace = on_retrace;
     if (getenv("SYND_FPS")) pace_dt = atof(getenv("SYND_FPS")) > 0 ? 1.0 / atof(getenv("SYND_FPS")) : 0;
     printf("Syndicate recomp (%s): %s as C:\\\n", SYND_PROG, root);
+
+    if (getenv("PCRECOMP_MUTE") && atoi(getenv("PCRECOMP_MUTE"))) mute = 1;
+    audio_init(headless || mute);        /* a sound device unless headless or muted */
+    audio_pump(wav);                     /* without one, the mix at the clock's pace (and --wav) */
+    if (!nosound && (!headless || wav)) sb_init(0x220, 7, 1);   /* the drivers' card */
 
     HANDLE t = CreateThread(NULL, 256u << 20, game_thread, NULL, STACK_SIZE_PARAM_IS_A_RESERVATION, NULL);
     if (headless) { WaitForSingleObject(t, INFINITE); return (int)exit_code; }

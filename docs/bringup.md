@@ -53,5 +53,6 @@ patched: the SHA-1s in `run_lift.py` are the shipped files.
 - American Revolt's first territory clicked (a defend mission) ends in
   "Mission failed" ~15 s in, orders or not.
 - F-keys on the menus do nothing.
-- Sound: `DATA\GAMEFM.DLL` (HMI) is loaded and called at run time
-  (`ITAIL 0x0100761B` in the intro); not lifted yet.
+- Sound: done. `DATA\GAMEFM.DLL` and `GAMEDG.DLL` are Miles' AIL/32 drivers
+  (not HMI), loaded by the API's `DLL_load`; they are lifted with each program
+  and loaded at their lifted bases ([sound.md](sound.md)).
