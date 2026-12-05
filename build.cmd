@@ -15,6 +15,6 @@ cd /d "%~dp0"
 if not defined BUILD_DIR set "BUILD_DIR=build"
 set "PCARG="
 if defined PCRECOMP set "PCARG=-DPCRECOMP=%PCRECOMP%"
-if not exist %BUILD_DIR%\build.ninja cmake -S . -B %BUILD_DIR% -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=RelWithDebInfo %PCARG% || exit /b 1
+if not exist %BUILD_DIR%\build.ninja cmake -S . -B %BUILD_DIR% -G Ninja -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=RelWithDebInfo %PCARG% || exit /b 1
 if defined PCRECOMP cmake -B %BUILD_DIR% %PCARG% >nul || exit /b 1
 cmake --build %BUILD_DIR% %*
