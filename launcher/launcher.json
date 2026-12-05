@@ -1,0 +1,17 @@
+{
+  "title": "Syndicate Plus",
+  "repo": "sp00nznet/syndicate-recomp",
+  "accent": "#c8a03c",
+  "note": {
+    "default": "The build takes about 10 minutes and 1 GB. Python (with pefile and capstone) and the Visual Studio Build Tools with clang-cl (about 4 GB, 15 to 30 minutes more) are installed if they are missing. Choose the folder holding the CD's SYNDICAT and DATADISK folders (Syndicate Plus, DOS). Early: the intro, the menus and the first missions play, with sound; it makes two games, Syndicate and American Revolt."
+  },
+  "game": {
+    "name": "Syndicate Plus (DOS CD)",
+    "files": ["SYNDICAT/MAIN.EXE|Syndicat/SYNDICAT/MAIN.EXE", "DATADISK/MAIN.EXE|Syndicat/DATADISK/MAIN.EXE"]
+  },
+  "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
+  "setup": {
+    "default": ["cmd", "/c", "Setup.cmd", "-Yes", "-GameDir", "{game}"]
+  },
+  "play": "Syndicate*.lnk"
+}

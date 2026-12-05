@@ -11,4 +11,4 @@
 - **Finish a mission** and play on: debriefing, research, the next territory.
 - **Pacing.** Frames are held to 24 a second at the ends of frame named in
   `run_lift.py` (`PACED`); check it against a period machine.
-- `Setup.cmd`, Linux and macOS hosts.
+- Linux and macOS hosts.

@@ -31,3 +31,6 @@ __pycache__/
 *.mp4
 *.bmp
 *.log
+
+# Setup
+/*.lnk

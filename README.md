@@ -46,7 +46,38 @@ and `DATADISK\` folders, each holding `MAIN.EXE`, `INTRO.EXE` and `DATA\`).
 Nothing from the game is in this repository or downloaded for you; everything
 is built on your machine from your copy.
 
-### Building
+### The installer
+
+1. Download `Syndicate-Recomp-Installer-windows-x64.exe` from the
+   [latest release](https://github.com/sp00nznet/syndicate-recomp/releases). It isn't
+   signed: if Windows SmartScreen asks, click **More info**, **Run anyway**.
+2. Choose the folder holding your copy's `SYNDICAT\` and `DATADISK\` folders, then
+   **Build**. It downloads this repository and pcrecomp, installs Python, Git
+   and the Visual Studio Build Tools if they are missing, and runs the setup
+   script below with a progress bar.
+3. Click **Play**: **Syndicate** or **Syndicate - American Revolt**.
+
+It is [recomp-launcher](https://github.com/sp00nznet/recomp-launcher) with
+this repository's `launcher/launcher.json`; nothing of the game is in it.
+
+### The setup script
+
+1. Download this repository (the green **Code** button, then **Download ZIP**)
+   and unzip it somewhere with 1 GB free.
+2. Windows: double-click **`Setup.cmd`**. Linux and macOS: not yet
+   (`setup.sh` says so and stops).
+3. Play with the **`Syndicate`** or **`Syndicate - American Revolt`** shortcut
+   in that folder.
+
+The script checks for Python 3.10+ (with `pefile` and `capstone`), Git, the
+pcrecomp toolkit (cloned beside this folder) and Visual Studio 2022 with
+clang-cl, and asks before installing any of them (`-Yes` answers yes to every
+install). It asks where your copy is (`Setup.cmd -GameDir D:\Syndicat` skips
+the question), copies it into `game\`, lifts the three programs and builds
+them as below. A rerun skips finished steps; if it stops, it says why in one
+sentence and the details are in `setup.log`.
+
+### Building by hand
 
 1. Install Python 3.10+ with `capstone` and `Pillow`, Visual Studio 2022 with
    clang-cl, CMake and Ninja.
@@ -65,8 +96,6 @@ is built on your machine from your copy.
    Revolt). The first run copies `game\` to `data\`; the game runs there, so
    saves never touch your copy. Each plays the intro first, as it always did
    (`--nointro` skips it).
-
-There is no `Setup.cmd` yet ([ROADMAP.md](ROADMAP.md)).
 
 ## Status
 
