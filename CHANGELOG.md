@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### Fixed
+- `build.cmd`, which Setup runs, takes a pcrecomp path with a space in it.
+
 ## [0.1.0] - 2026-12-04
 
 - `Setup.cmd` / `tools/setup.ps1`: checks and installs the tools (Python with pefile and
